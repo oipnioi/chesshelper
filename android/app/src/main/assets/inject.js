@@ -99,8 +99,34 @@
   miniBtn.id = 'ca2-mini-btn';
   miniBtn.type = 'button';
   miniBtn.textContent = '♟️';
-  miniBtn.style.cssText = 'position:fixed;bottom:10px;right:8px;z-index:99999;width:38px;height:38px;border-radius:50%;background:#262421;color:#fff;border:1px solid #555;box-shadow:0 4px 12px rgba(0,0,0,0.45);font-size:18px;display:none;align-items:center;justify-content:center;cursor:pointer;';
+  miniBtn.style.cssText = 'position:fixed;bottom:10px;right:8px;z-index:99999;width:38px;height:38px;border-radius:50%;background:#262421;color:#fff;border:1px solid #555;box-shadow:0 4px 12px rgba(0,0,0,0.45);font-size:18px;display:none;align-items:center;justify-content:center;cursor:pointer;touch-action:none;user-select:none;';
   document.body.appendChild(miniBtn);
+
+  let miniMoved = false;
+  let miniStartX = 0, miniStartY = 0, miniOrigLeft = 0, miniOrigTop = 0;
+  miniBtn.addEventListener('touchstart', (e) => {
+    const t = e.touches[0];
+    const rect = miniBtn.getBoundingClientRect();
+    miniMoved = false;
+    miniStartX = t.clientX;
+    miniStartY = t.clientY;
+    miniOrigLeft = rect.left;
+    miniOrigTop = rect.top;
+    miniBtn.style.right = 'auto';
+    miniBtn.style.bottom = 'auto';
+    miniBtn.style.left = miniOrigLeft + 'px';
+    miniBtn.style.top = miniOrigTop + 'px';
+  }, { passive: true });
+  miniBtn.addEventListener('touchmove', (e) => {
+    const t = e.touches[0];
+    const dx = t.clientX - miniStartX;
+    const dy = t.clientY - miniStartY;
+    if (Math.hypot(dx, dy) > 6) miniMoved = true;
+    const nx = Math.max(4, Math.min(window.innerWidth - 42, miniOrigLeft + dx));
+    const ny = Math.max(4, Math.min(window.innerHeight - 42, miniOrigTop + dy));
+    miniBtn.style.left = nx + 'px';
+    miniBtn.style.top = ny + 'px';
+  }, { passive: true });
 
   const ca2Hide = hud.querySelector('#ca2-hide');
   if (ca2Hide) {
@@ -115,6 +141,7 @@
     });
   }
   miniBtn.addEventListener('click', () => {
+    if (miniMoved) { miniMoved = false; return; }
     miniBtn.style.display = 'none';
     hud.style.display = 'block';
   });
