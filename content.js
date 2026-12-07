@@ -57,52 +57,12 @@
   if (isContextValid()) {
     try {
       chrome.storage.local.get(config, (res) => {
-        if (opts.bookMove && !opts.dashed && opts.bookMove.move && opts.bookMove.move.length >= 4) {
-      const bm = opts.bookMove.move;
-      const f1 = files.indexOf(bm[0]), r1 = parseInt(bm[1], 10) - 1;
-      const f2 = files.indexOf(bm[2]), r2 = parseInt(bm[3], 10) - 1;
-      const x1 = (isFlipped ? 7 - f1 : f1) * 12.5 + 6.25;
-      const y1 = (isFlipped ? r1 : 7 - r1) * 12.5 + 6.25;
-      const x2 = (isFlipped ? 7 - f2 : f2) * 12.5 + 6.25;
-      const y2 = (isFlipped ? r2 : 7 - r2) * 12.5 + 6.25;
-      const df = Math.abs(f2 - f1), dr = Math.abs(r2 - r1);
-      const isKnight = (df === 1 && dr === 2) || (df === 2 && dr === 1);
-      if (isKnight) {
-        const mx = df === 2 ? x2 : x1, my = df === 2 ? y1 : y2;
-        const dx = x2 - mx, dy = y2 - my, len = Math.hypot(dx, dy) || 1;
-        groups += `<g opacity="0.9"><path d="M ${x1} ${y1} L ${mx} ${my} L ${x2 - (dx / len) * 4.2} ${y2 - (dy / len) * 4.2}" fill="none" stroke="#a88865" stroke-width="2.5" stroke-linecap="butt" stroke-linejoin="miter" marker-end="url(#arr-book)" /></g>`;
-      } else {
-        const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
-        groups += `<g opacity="0.9"><line x1="${x1}" y1="${y1}" x2="${x2 - (dx / len) * 4.2}" y2="${y2 - (dy / len) * 4.2}" stroke="#a88865" stroke-width="2.5" stroke-linecap="butt" marker-end="url(#arr-book)" /></g>`;
-      }
-    }
-
-    if (!isContextValid()) return;
+        if (!isContextValid()) return;
         if (res) config = { ...config, ...res, multipv: Math.min(5, Math.max(1, parseInt(res.multipv, 10) || 5)) };
         updateHudControls();
       });
       chrome.storage.onChanged.addListener((changes) => {
-        if (opts.bookMove && !opts.dashed && opts.bookMove.move && opts.bookMove.move.length >= 4) {
-      const bm = opts.bookMove.move;
-      const f1 = files.indexOf(bm[0]), r1 = parseInt(bm[1], 10) - 1;
-      const f2 = files.indexOf(bm[2]), r2 = parseInt(bm[3], 10) - 1;
-      const x1 = (isFlipped ? 7 - f1 : f1) * 12.5 + 6.25;
-      const y1 = (isFlipped ? r1 : 7 - r1) * 12.5 + 6.25;
-      const x2 = (isFlipped ? 7 - f2 : f2) * 12.5 + 6.25;
-      const y2 = (isFlipped ? r2 : 7 - r2) * 12.5 + 6.25;
-      const df = Math.abs(f2 - f1), dr = Math.abs(r2 - r1);
-      const isKnight = (df === 1 && dr === 2) || (df === 2 && dr === 1);
-      if (isKnight) {
-        const mx = df === 2 ? x2 : x1, my = df === 2 ? y1 : y2;
-        const dx = x2 - mx, dy = y2 - my, len = Math.hypot(dx, dy) || 1;
-        groups += `<g opacity="0.9"><path d="M ${x1} ${y1} L ${mx} ${my} L ${x2 - (dx / len) * 4.2} ${y2 - (dy / len) * 4.2}" fill="none" stroke="#a88865" stroke-width="2.5" stroke-linecap="butt" stroke-linejoin="miter" marker-end="url(#arr-book)" /></g>`;
-      } else {
-        const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
-        groups += `<g opacity="0.9"><line x1="${x1}" y1="${y1}" x2="${x2 - (dx / len) * 4.2}" y2="${y2 - (dy / len) * 4.2}" stroke="#a88865" stroke-width="2.5" stroke-linecap="butt" marker-end="url(#arr-book)" /></g>`;
-      }
-    }
-
-    if (!isContextValid()) return;
+        if (!isContextValid()) return;
         for (let k in changes) config[k] = changes[k].newValue;
         config.multipv = Math.min(5, Math.max(1, parseInt(config.multipv, 10) || 5));
         updateHudControls();
@@ -120,6 +80,9 @@
           if (changes.showPremove) {
             if (!config.showPremove && !currentRequestIsMyTurn) clearArrows();
             lastStateKey = '';
+          }
+          if (changes.openingMode || changes.selectedOpening) {
+            if (currentRequestIsMyTurn && lastClassifiedMoves.length) renderSuggestions(lastClassifiedMoves);
           }
           if (changes.depth || changes.multipv || changes.enabled || changes.autoElo || changes.openingMode || changes.selectedOpening) {
             lastStateKey = '';
@@ -373,12 +336,14 @@
     config.openingMode = ca2OpeningMode.value;
     updateHudControls();
     saveConfigPatch({ openingMode: config.openingMode });
+    if (currentRequestIsMyTurn && lastClassifiedMoves.length) renderSuggestions(lastClassifiedMoves);
     lastStateKey = '';
   });
 
   ca2OpeningSelect.addEventListener('change', () => {
     config.selectedOpening = ca2OpeningSelect.value;
     saveConfigPatch({ selectedOpening: config.selectedOpening });
+    if (currentRequestIsMyTurn && lastClassifiedMoves.length) renderSuggestions(lastClassifiedMoves);
     lastStateKey = '';
   });
 
@@ -395,27 +360,7 @@
   if (isContextValid()) {
     try {
       chrome.runtime.onMessage.addListener((msg) => {
-        if (opts.bookMove && !opts.dashed && opts.bookMove.move && opts.bookMove.move.length >= 4) {
-      const bm = opts.bookMove.move;
-      const f1 = files.indexOf(bm[0]), r1 = parseInt(bm[1], 10) - 1;
-      const f2 = files.indexOf(bm[2]), r2 = parseInt(bm[3], 10) - 1;
-      const x1 = (isFlipped ? 7 - f1 : f1) * 12.5 + 6.25;
-      const y1 = (isFlipped ? r1 : 7 - r1) * 12.5 + 6.25;
-      const x2 = (isFlipped ? 7 - f2 : f2) * 12.5 + 6.25;
-      const y2 = (isFlipped ? r2 : 7 - r2) * 12.5 + 6.25;
-      const df = Math.abs(f2 - f1), dr = Math.abs(r2 - r1);
-      const isKnight = (df === 1 && dr === 2) || (df === 2 && dr === 1);
-      if (isKnight) {
-        const mx = df === 2 ? x2 : x1, my = df === 2 ? y1 : y2;
-        const dx = x2 - mx, dy = y2 - my, len = Math.hypot(dx, dy) || 1;
-        groups += `<g opacity="0.9"><path d="M ${x1} ${y1} L ${mx} ${my} L ${x2 - (dx / len) * 4.2} ${y2 - (dy / len) * 4.2}" fill="none" stroke="#a88865" stroke-width="2.5" stroke-linecap="butt" stroke-linejoin="miter" marker-end="url(#arr-book)" /></g>`;
-      } else {
-        const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
-        groups += `<g opacity="0.9"><line x1="${x1}" y1="${y1}" x2="${x2 - (dx / len) * 4.2}" y2="${y2 - (dy / len) * 4.2}" stroke="#a88865" stroke-width="2.5" stroke-linecap="butt" marker-end="url(#arr-book)" /></g>`;
-      }
-    }
-
-    if (!isContextValid()) return;
+        if (!isContextValid()) return;
     if (msg.target !== 'content') return;
     if (msg.type === 'error') {
       setHudStatus(`⚠️ <b>Lỗi Stockfish:</b> ${msg.message}`);
@@ -833,14 +778,38 @@
     const turn = currentFen.split(' ')[1] || 'w';
     updateWinBar(moves[0].rawCp, turn);
 
+    const bookMatch = window.ChessAssistantOpenings
+      ? window.ChessAssistantOpenings.lookupOpening(currentFen, config.openingMode || 'auto', config.selectedOpening, turn)
+      : null;
+    const bookMove = (bookMatch && !bookMatch.outOfBook) ? bookMatch : null;
+
     if (config.showArrows !== false) {
-      renderArrows(moves);
+      renderArrows(moves, { bookMove });
     } else {
       clearArrows();
     }
 
+    let bookRowHtml = '';
+    if (bookMove) {
+      const bookIconUrl = getAssetUrl('icons/book.png');
+      if (bookIconUrl) {
+        bookRowHtml = `
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 6px;margin-bottom:5px;background:#3a3126;border:1px solid #a88865;border-radius:5px;">
+            <span style="display:flex;align-items:center;gap:6px;">
+              <img src="${bookIconUrl}" style="width:16px;height:16px;">
+              <b>${bookMove.move}</b>
+              <span style="color:#d6b78f;font-size:11px;">Book — ${bookMove.name}</span>
+            </span>
+            <span style="color:#a88865;font-size:11px;font-weight:bold;">📖</span>
+          </div>`;
+      }
+    } else if (bookMatch && bookMatch.outOfBook) {
+      bookRowHtml = `<div style="font-size:11px;color:#aaa;margin-bottom:4px;">📖 Ngoài lý thuyết <b>${bookMatch.name}</b> — dùng Stockfish</div>`;
+    }
+
     const rows = moves.slice(0, 5).map((m, idx) => {
-      const iconUrl = getAssetUrl('icons/' + m.icon);
+      const isBookRow = bookMove && m.move === bookMove.move;
+      const iconUrl = getAssetUrl('icons/' + (isBookRow ? 'book.png' : m.icon));
       if (!iconUrl) return null;
       const dotColor = RANK_ARROW_COLORS[idx] || m.color;
       return `
@@ -849,14 +818,14 @@
             <span style="width:8px;height:8px;border-radius:50%;background:${dotColor};display:inline-block;flex-shrink:0;"></span>
             <img src="${iconUrl}" style="width:16px;height:16px;">
             <b>${m.move}</b>
-            <span style="color:#aaa;font-size:11px;">${m.label}</span>
+            <span style="color:${isBookRow ? '#d6b78f' : '#aaa'};font-size:11px;">${isBookRow ? 'Book' : m.label}</span>
           </span>
           <span style="background:#383531;padding:1px 6px;border-radius:4px;font-weight:bold;font-size:12px;">${m.eval}</span>
         </div>`;
     });
 
     if (!isContextValid() || rows.includes(null)) return;
-    setHudStatus(rows.join(''));
+    setHudStatus(bookRowHtml + rows.join(''));
   }
 
   function getBoardState() {
@@ -898,6 +867,7 @@
     let turn = 'w';
     let turnSource = 'default';
     let isBottom = null;
+    const files = 'abcdefgh';
     const isFlipped = board.classList.contains('flipped');
     const activeClock = document.querySelector('.clock-player-turn');
 
@@ -979,7 +949,7 @@
     const state = getBoardState();
     if (!state) return;
 
-    const key = state.fen + '|' + state.isMyTurn + '|' + config.multipv + '|' + config.depth;
+    const key = state.fen + '|' + state.isMyTurn + '|' + config.multipv + '|' + config.depth + '|' + config.openingMode + '|' + config.selectedOpening;
     if (key === lastStateKey) return;
     lastStateKey = key;
 
