@@ -1,0 +1,20 @@
+async function ensureOffscreen() {
+  if (await chrome.offscreen.hasDocument()) return;
+  await chrome.offscreen.createDocument({
+    url: 'offscreen.html',
+    reasons: ['WORKERS'
+    ],
+    justification: 'Run Stockfish WASM Web Worker'
+  });
+}
+
+chrome.runtime.onMessage.addListener((msg, sender) => {
+  if (msg.target === 'offscreen') {
+    ensureOffscreen().then(() => {
+      chrome.runtime.sendMessage({ ...msg, tabId: sender.tab?.id
+      });
+    });
+  } else if (msg.target === 'content' && msg.tabId) {
+    chrome.tabs.sendMessage(msg.tabId, msg).catch(() => {});
+  }
+});

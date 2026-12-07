@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "Chess Assistant 2.0 (Standalone)",
+  "version": "2.0",
+  "description": "Phan tich & goi y nuoc di Stockfish chay truc tiep tren trinh duyet",
+  "permissions": ["storage", "offscreen"],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
+  "host_permissions": ["https://www.chess.com/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.chess.com/*"],
+      "run_at": "document_idle",
+      "js": ["content.js"]
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["icons/*"],
+      "matches": ["https://www.chess.com/*"]
+    }
+  ]
+}

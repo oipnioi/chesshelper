@@ -1,0 +1,11 @@
+emsdk/
+engine/stockfish.js
+stockfish/src/stockfish.js
+stockfish/*.exe
+*.wasm
+
+android/.gradle/
+android/local.properties
+android/app/build/
+android/app/.cxx/
+android/app/src/main/assets/nn-1a298aa575a0.nnue
