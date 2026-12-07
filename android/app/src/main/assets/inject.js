@@ -48,7 +48,10 @@
   hud.innerHTML =
     '<div id="ca2-header" style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #444;padding-bottom:6px;margin-bottom:8px;touch-action:none;user-select:none;">' +
       '<span>♟️ <b>Chess Assistant 2.0</b></span>' +
-      '<button id="ca2-collapse" type="button" style="background:#383531;color:#fff;border:1px solid #555;border-radius:4px;cursor:pointer;padding:0 7px;font-size:13px;line-height:1.4;">−</button>' +
+      '<span style="display:flex;gap:4px;">' +
+        '<button id="ca2-collapse" type="button" style="background:#383531;color:#fff;border:1px solid #555;border-radius:4px;cursor:pointer;padding:0 7px;font-size:13px;line-height:1.4;">−</button>' +
+        '<button id="ca2-hide" type="button" style="background:#383531;color:#fff;border:1px solid #555;border-radius:4px;cursor:pointer;padding:0 7px;font-size:12px;line-height:1.4;">Ẩn</button>' +
+      '</span>' +
     '</div>' +
     '<div id="ca2-body">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:12px;">' +
@@ -91,6 +94,30 @@
       '<div id="ca2-status" style="border-top:1px solid #383531;padding-top:6px;">Đang nạp Stockfish...</div>' +
     '</div>';
   document.body.appendChild(hud);
+
+  const miniBtn = document.createElement('button');
+  miniBtn.id = 'ca2-mini-btn';
+  miniBtn.type = 'button';
+  miniBtn.textContent = '♟️';
+  miniBtn.style.cssText = 'position:fixed;bottom:10px;right:8px;z-index:99999;width:38px;height:38px;border-radius:50%;background:#262421;color:#fff;border:1px solid #555;box-shadow:0 4px 12px rgba(0,0,0,0.45);font-size:18px;display:none;align-items:center;justify-content:center;cursor:pointer;';
+  document.body.appendChild(miniBtn);
+
+  const ca2Hide = hud.querySelector('#ca2-hide');
+  if (ca2Hide) {
+    ca2Hide.addEventListener('click', () => {
+      const rect = hud.getBoundingClientRect();
+      miniBtn.style.left = Math.max(4, Math.min(window.innerWidth - 42, rect.right - 38)) + 'px';
+      miniBtn.style.top = Math.max(4, Math.min(window.innerHeight - 42, rect.top)) + 'px';
+      miniBtn.style.right = 'auto';
+      miniBtn.style.bottom = 'auto';
+      hud.style.display = 'none';
+      miniBtn.style.display = 'flex';
+    });
+  }
+  miniBtn.addEventListener('click', () => {
+    miniBtn.style.display = 'none';
+    hud.style.display = 'block';
+  });
 
   const ca2Body = hud.querySelector('#ca2-body');
   const ca2Collapse = hud.querySelector('#ca2-collapse');
