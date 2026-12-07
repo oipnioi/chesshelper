@@ -2,7 +2,7 @@
   if (window.__chessAssistant2Loaded) return;
   window.__chessAssistant2Loaded = true;
 
-  let config = { enabled: true, autoElo: false, showArrows: true, showPremove: true, multipv: 5, depth: 12 };
+  let config = { enabled: true, autoElo: false, showArrows: true, showPremove: true, openingMode: 'auto', selectedOpening: 'alien_gambit', multipv: 5, depth: 12 };
   let isContextInvalidated = false;
   let initTimer = null;
   let analysisTimer = null;
@@ -57,12 +57,52 @@
   if (isContextValid()) {
     try {
       chrome.storage.local.get(config, (res) => {
-        if (!isContextValid()) return;
+        if (opts.bookMove && !opts.dashed && opts.bookMove.move && opts.bookMove.move.length >= 4) {
+      const bm = opts.bookMove.move;
+      const f1 = files.indexOf(bm[0]), r1 = parseInt(bm[1], 10) - 1;
+      const f2 = files.indexOf(bm[2]), r2 = parseInt(bm[3], 10) - 1;
+      const x1 = (isFlipped ? 7 - f1 : f1) * 12.5 + 6.25;
+      const y1 = (isFlipped ? r1 : 7 - r1) * 12.5 + 6.25;
+      const x2 = (isFlipped ? 7 - f2 : f2) * 12.5 + 6.25;
+      const y2 = (isFlipped ? r2 : 7 - r2) * 12.5 + 6.25;
+      const df = Math.abs(f2 - f1), dr = Math.abs(r2 - r1);
+      const isKnight = (df === 1 && dr === 2) || (df === 2 && dr === 1);
+      if (isKnight) {
+        const mx = df === 2 ? x2 : x1, my = df === 2 ? y1 : y2;
+        const dx = x2 - mx, dy = y2 - my, len = Math.hypot(dx, dy) || 1;
+        groups += `<g opacity="0.9"><path d="M ${x1} ${y1} L ${mx} ${my} L ${x2 - (dx / len) * 4.2} ${y2 - (dy / len) * 4.2}" fill="none" stroke="#a88865" stroke-width="2.5" stroke-linecap="butt" stroke-linejoin="miter" marker-end="url(#arr-book)" /></g>`;
+      } else {
+        const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
+        groups += `<g opacity="0.9"><line x1="${x1}" y1="${y1}" x2="${x2 - (dx / len) * 4.2}" y2="${y2 - (dy / len) * 4.2}" stroke="#a88865" stroke-width="2.5" stroke-linecap="butt" marker-end="url(#arr-book)" /></g>`;
+      }
+    }
+
+    if (!isContextValid()) return;
         if (res) config = { ...config, ...res, multipv: Math.min(5, Math.max(1, parseInt(res.multipv, 10) || 5)) };
         updateHudControls();
       });
       chrome.storage.onChanged.addListener((changes) => {
-        if (!isContextValid()) return;
+        if (opts.bookMove && !opts.dashed && opts.bookMove.move && opts.bookMove.move.length >= 4) {
+      const bm = opts.bookMove.move;
+      const f1 = files.indexOf(bm[0]), r1 = parseInt(bm[1], 10) - 1;
+      const f2 = files.indexOf(bm[2]), r2 = parseInt(bm[3], 10) - 1;
+      const x1 = (isFlipped ? 7 - f1 : f1) * 12.5 + 6.25;
+      const y1 = (isFlipped ? r1 : 7 - r1) * 12.5 + 6.25;
+      const x2 = (isFlipped ? 7 - f2 : f2) * 12.5 + 6.25;
+      const y2 = (isFlipped ? r2 : 7 - r2) * 12.5 + 6.25;
+      const df = Math.abs(f2 - f1), dr = Math.abs(r2 - r1);
+      const isKnight = (df === 1 && dr === 2) || (df === 2 && dr === 1);
+      if (isKnight) {
+        const mx = df === 2 ? x2 : x1, my = df === 2 ? y1 : y2;
+        const dx = x2 - mx, dy = y2 - my, len = Math.hypot(dx, dy) || 1;
+        groups += `<g opacity="0.9"><path d="M ${x1} ${y1} L ${mx} ${my} L ${x2 - (dx / len) * 4.2} ${y2 - (dy / len) * 4.2}" fill="none" stroke="#a88865" stroke-width="2.5" stroke-linecap="butt" stroke-linejoin="miter" marker-end="url(#arr-book)" /></g>`;
+      } else {
+        const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
+        groups += `<g opacity="0.9"><line x1="${x1}" y1="${y1}" x2="${x2 - (dx / len) * 4.2}" y2="${y2 - (dy / len) * 4.2}" stroke="#a88865" stroke-width="2.5" stroke-linecap="butt" marker-end="url(#arr-book)" /></g>`;
+      }
+    }
+
+    if (!isContextValid()) return;
         for (let k in changes) config[k] = changes[k].newValue;
         config.multipv = Math.min(5, Math.max(1, parseInt(config.multipv, 10) || 5));
         updateHudControls();
@@ -81,7 +121,7 @@
             if (!config.showPremove && !currentRequestIsMyTurn) clearArrows();
             lastStateKey = '';
           }
-          if (changes.depth || changes.multipv || changes.enabled || changes.autoElo) {
+          if (changes.depth || changes.multipv || changes.enabled || changes.autoElo || changes.openingMode || changes.selectedOpening) {
             lastStateKey = '';
           }
         }
@@ -136,6 +176,17 @@
         '<span>Gợi ý Premove</span>' +
         '<input type="checkbox" id="ca2-premove-toggle" checked style="cursor:pointer;">' +
       '</label>' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:12px;gap:6px;">' +
+        '<span>Khai cuộc</span>' +
+        '<span style="display:flex;gap:4px;align-items:center;">' +
+          '<select id="ca2-opening-mode" style="background:#383531;color:#fff;border:1px solid #555;border-radius:4px;padding:2px 4px;font-size:11px;">' +
+            '<option value="off">Tắt</option>' +
+            '<option value="auto">Auto</option>' +
+            '<option value="manual">Tự chọn</option>' +
+          '</select>' +
+          '<select id="ca2-opening-select" style="background:#383531;color:#fff;border:1px solid #555;border-radius:4px;padding:2px 4px;font-size:11px;max-width:125px;"></select>' +
+        '</span>' +
+      '</div>' +
       '<div id="ca2-review" style="display:none;font-size:12px;margin-bottom:6px;padding:4px 6px;background:#302d2a;border-radius:5px;align-items:center;gap:6px;"></div>' +
       '<div id="ca2-status" style="border-top:1px solid #383531;padding-top:6px;">Đang nạp Stockfish...</div>' +
     '</div>';
@@ -156,8 +207,30 @@
   const ca2AutoEloToggle = hud.querySelector('#ca2-auto-elo-toggle');
   const ca2ArrowsToggle = hud.querySelector('#ca2-arrows-toggle');
   const ca2PremoveToggle = hud.querySelector('#ca2-premove-toggle');
+  const ca2OpeningMode = hud.querySelector('#ca2-opening-mode');
+  const ca2OpeningSelect = hud.querySelector('#ca2-opening-select');
   const ca2Review = hud.querySelector('#ca2-review');
   const ca2Status = hud.querySelector('#ca2-status');
+
+  (function populateHudOpenings() {
+    const list = window.ChessAssistantOpenings?.OPENINGS || [];
+    const groups = new Map();
+    for (const op of list) {
+      if (!groups.has(op.category)) groups.set(op.category, []);
+      groups.get(op.category).push(op);
+    }
+    for (const [cat, items] of groups.entries()) {
+      const og = document.createElement('optgroup');
+      og.label = cat;
+      for (const op of items) {
+        const opt = document.createElement('option');
+        opt.value = op.id;
+        opt.textContent = op.name;
+        og.appendChild(opt);
+      }
+      ca2OpeningSelect.appendChild(og);
+    }
+  })();
 
   function depthToElo(d) {
     return Math.min(3200, 800 + d * 120);
@@ -201,6 +274,9 @@
     ca2AutoEloToggle.checked = Boolean(config.autoElo);
     ca2ArrowsToggle.checked = config.showArrows !== false;
     ca2PremoveToggle.checked = config.showPremove !== false;
+    ca2OpeningMode.value = config.openingMode || 'auto';
+    ca2OpeningSelect.value = config.selectedOpening || 'alien_gambit';
+    ca2OpeningSelect.style.display = ca2OpeningMode.value === 'manual' ? 'inline-block' : 'none';
   }
 
   function setHudStatus(html) {
@@ -293,6 +369,19 @@
     lastStateKey = '';
   });
 
+  ca2OpeningMode.addEventListener('change', () => {
+    config.openingMode = ca2OpeningMode.value;
+    updateHudControls();
+    saveConfigPatch({ openingMode: config.openingMode });
+    lastStateKey = '';
+  });
+
+  ca2OpeningSelect.addEventListener('change', () => {
+    config.selectedOpening = ca2OpeningSelect.value;
+    saveConfigPatch({ selectedOpening: config.selectedOpening });
+    lastStateKey = '';
+  });
+
   updateHudControls();
 
   let isEngineReady = false;
@@ -306,7 +395,27 @@
   if (isContextValid()) {
     try {
       chrome.runtime.onMessage.addListener((msg) => {
-        if (!isContextValid()) return;
+        if (opts.bookMove && !opts.dashed && opts.bookMove.move && opts.bookMove.move.length >= 4) {
+      const bm = opts.bookMove.move;
+      const f1 = files.indexOf(bm[0]), r1 = parseInt(bm[1], 10) - 1;
+      const f2 = files.indexOf(bm[2]), r2 = parseInt(bm[3], 10) - 1;
+      const x1 = (isFlipped ? 7 - f1 : f1) * 12.5 + 6.25;
+      const y1 = (isFlipped ? r1 : 7 - r1) * 12.5 + 6.25;
+      const x2 = (isFlipped ? 7 - f2 : f2) * 12.5 + 6.25;
+      const y2 = (isFlipped ? r2 : 7 - r2) * 12.5 + 6.25;
+      const df = Math.abs(f2 - f1), dr = Math.abs(r2 - r1);
+      const isKnight = (df === 1 && dr === 2) || (df === 2 && dr === 1);
+      if (isKnight) {
+        const mx = df === 2 ? x2 : x1, my = df === 2 ? y1 : y2;
+        const dx = x2 - mx, dy = y2 - my, len = Math.hypot(dx, dy) || 1;
+        groups += `<g opacity="0.9"><path d="M ${x1} ${y1} L ${mx} ${my} L ${x2 - (dx / len) * 4.2} ${y2 - (dy / len) * 4.2}" fill="none" stroke="#a88865" stroke-width="2.5" stroke-linecap="butt" stroke-linejoin="miter" marker-end="url(#arr-book)" /></g>`;
+      } else {
+        const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
+        groups += `<g opacity="0.9"><line x1="${x1}" y1="${y1}" x2="${x2 - (dx / len) * 4.2}" y2="${y2 - (dy / len) * 4.2}" stroke="#a88865" stroke-width="2.5" stroke-linecap="butt" marker-end="url(#arr-book)" /></g>`;
+      }
+    }
+
+    if (!isContextValid()) return;
     if (msg.target !== 'content') return;
     if (msg.type === 'error') {
       setHudStatus(`⚠️ <b>Lỗi Stockfish:</b> ${msg.message}`);
@@ -646,6 +755,9 @@
       const arrowColor = RANK_ARROW_COLORS[idx] || m.color;
       defs += `<marker id="arr-${idx}" markerUnits="userSpaceOnUse" markerWidth="${headLen}" markerHeight="${headWidth}" refX="0" refY="${headWidth / 2}" orient="auto"><polygon points="0 0, ${headLen} ${headWidth / 2}, 0 ${headWidth}" fill="${arrowColor}" /></marker>`;
     });
+    if (opts.bookMove && !opts.dashed) {
+      defs += `<marker id="arr-book" markerUnits="userSpaceOnUse" markerWidth="4.2" markerHeight="4.4" refX="0" refY="2.2" orient="auto"><polygon points="0 0, 4.2 2.2, 0 4.4" fill="#a88865" /></marker>`;
+    }
     defs += '</defs>';
 
     let groups = '';
@@ -682,6 +794,26 @@
         const ex = x2 - (dx / len) * headLen;
         const ey = y2 - (dy / len) * headLen;
         groups += `<g opacity="${opacity}"><line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke="${arrowColor}" stroke-width="${width}"${dashAttr} stroke-linecap="butt" marker-end="url(#arr-${i})" /></g>`;
+      }
+    }
+
+    if (opts.bookMove && !opts.dashed && opts.bookMove.move && opts.bookMove.move.length >= 4) {
+      const bm = opts.bookMove.move;
+      const f1 = files.indexOf(bm[0]), r1 = parseInt(bm[1], 10) - 1;
+      const f2 = files.indexOf(bm[2]), r2 = parseInt(bm[3], 10) - 1;
+      const x1 = (isFlipped ? 7 - f1 : f1) * 12.5 + 6.25;
+      const y1 = (isFlipped ? r1 : 7 - r1) * 12.5 + 6.25;
+      const x2 = (isFlipped ? 7 - f2 : f2) * 12.5 + 6.25;
+      const y2 = (isFlipped ? r2 : 7 - r2) * 12.5 + 6.25;
+      const df = Math.abs(f2 - f1), dr = Math.abs(r2 - r1);
+      const isKnight = (df === 1 && dr === 2) || (df === 2 && dr === 1);
+      if (isKnight) {
+        const mx = df === 2 ? x2 : x1, my = df === 2 ? y1 : y2;
+        const dx = x2 - mx, dy = y2 - my, len = Math.hypot(dx, dy) || 1;
+        groups += `<g opacity="0.9"><path d="M ${x1} ${y1} L ${mx} ${my} L ${x2 - (dx / len) * 4.2} ${y2 - (dy / len) * 4.2}" fill="none" stroke="#a88865" stroke-width="2.5" stroke-linecap="butt" stroke-linejoin="miter" marker-end="url(#arr-book)" /></g>`;
+      } else {
+        const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
+        groups += `<g opacity="0.9"><line x1="${x1}" y1="${y1}" x2="${x2 - (dx / len) * 4.2}" y2="${y2 - (dy / len) * 4.2}" stroke="#a88865" stroke-width="2.5" stroke-linecap="butt" marker-end="url(#arr-book)" /></g>`;
       }
     }
 

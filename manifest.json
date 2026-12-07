@@ -18,7 +18,7 @@
     {
       "matches": ["https://www.chess.com/*"],
       "run_at": "document_idle",
-      "js": ["content.js"]
+      "js": ["openings.js", "content.js"]
     }
   ],
   "web_accessible_resources": [
