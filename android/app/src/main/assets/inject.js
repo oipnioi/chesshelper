@@ -95,6 +95,44 @@
     '</div>';
   document.body.appendChild(hud);
 
+  const minIconBtn = document.createElement('button');
+  minIconBtn.id = 'ca2-min-icon';
+  minIconBtn.type = 'button';
+  minIconBtn.textContent = '♟️';
+  minIconBtn.style.cssText = 'position:fixed;bottom:10px;right:8px;z-index:99999;width:38px;height:38px;border-radius:50%;background:#262421;color:#fff;border:1px solid #555;box-shadow:0 4px 12px rgba(0,0,0,0.45);font-size:18px;display:none;align-items:center;justify-content:center;cursor:pointer;touch-action:none;user-select:none;';
+  document.body.appendChild(minIconBtn);
+
+  let minMoved = false;
+  let minStartX = 0, minStartY = 0, minOrigLeft = 0, minOrigTop = 0;
+  minIconBtn.addEventListener('touchstart', (e) => {
+    const t = e.touches[0];
+    const rect = minIconBtn.getBoundingClientRect();
+    minMoved = false;
+    minStartX = t.clientX;
+    minStartY = t.clientY;
+    minOrigLeft = rect.left;
+    minOrigTop = rect.top;
+    minIconBtn.style.right = 'auto';
+    minIconBtn.style.bottom = 'auto';
+    minIconBtn.style.left = minOrigLeft + 'px';
+    minIconBtn.style.top = minOrigTop + 'px';
+  }, { passive: true });
+  minIconBtn.addEventListener('touchmove', (e) => {
+    const t = e.touches[0];
+    const dx = t.clientX - minStartX;
+    const dy = t.clientY - minStartY;
+    if (Math.hypot(dx, dy) > 6) minMoved = true;
+    const nx = Math.max(4, Math.min(window.innerWidth - 42, minOrigLeft + dx));
+    const ny = Math.max(4, Math.min(window.innerHeight - 42, minOrigTop + dy));
+    minIconBtn.style.left = nx + 'px';
+    minIconBtn.style.top = ny + 'px';
+  }, { passive: true });
+  minIconBtn.addEventListener('click', () => {
+    if (minMoved) { minMoved = false; return; }
+    minIconBtn.style.display = 'none';
+    hud.style.display = 'block';
+  });
+
   const miniBtn = document.createElement('button');
   miniBtn.id = 'ca2-mini-btn';
   miniBtn.type = 'button';
@@ -207,9 +245,13 @@
   }
 
   ca2Collapse.addEventListener('click', () => {
-    const collapsed = ca2Body.style.display === 'none';
-    ca2Body.style.display = collapsed ? 'block' : 'none';
-    ca2Collapse.textContent = collapsed ? '−' : '+';
+    const rect = ca2Collapse.getBoundingClientRect();
+    minIconBtn.style.left = Math.max(4, Math.min(window.innerWidth - 42, rect.left)) + 'px';
+    minIconBtn.style.top = Math.max(4, Math.min(window.innerHeight - 42, rect.top)) + 'px';
+    minIconBtn.style.right = 'auto';
+    minIconBtn.style.bottom = 'auto';
+    hud.style.display = 'none';
+    minIconBtn.style.display = 'flex';
   });
 
   const ca2Header = hud.querySelector('#ca2-header');
